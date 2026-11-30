@@ -311,11 +311,18 @@ def count_shifts(posts):
     return shifts
 
 
+def accounting_time(timestamp, authors):
+    local = timestamp.astimezone(MSK)
+    if local.date() == date(2026, 11, 30) and local.hour < 5 and "unreliable" in authors:
+        return local - timedelta(days=1)
+    return local
+
+
 def collect(client, start, end):
     """Возвращает (статистика {редактор: [постов, репостов]},
     не учтено {"реклама": n, "дайджесты": n}, всего постов в канале за период)."""
     posts = {}  # альбом из нескольких фото/видео = один пост
-    for m in client.iter_messages(CHANNEL, offset_date=end):
+    for m in client.iter_messages(CHANNEL, offset_date=end + timedelta(hours=5)):
         if m.date < start:
             break
         if m.action:  # служебные сообщения (закреп и т.п.)
@@ -336,7 +343,8 @@ def collect(client, start, end):
         if m.id < p["id"]:  # ссылка на альбом — по первому сообщению
             p["id"], p["date"] = m.id, m.date
 
-    stats = {e: [0, 0] for e in EDITORS}
+    posts = {k: p for k, p in posts.items() if start <= accounting_time(p["date"], split_authors(p["author"])) < end}
+    stats = {e: [0, 0] for e in EDITORS if e != "839" or end.date() > date(2026, 12, 1)}
     skipped = {"реклама": 0, "дайджесты": 0, "исключённые авторы": 0}
     counted = []
     for p in posts.values():
@@ -348,7 +356,7 @@ def collect(client, start, end):
             skipped["исключённые авторы"] += 1
         else:
             for a in split_authors(p["author"]):
-                if norm(a) in EXCLUDED_NORM:
+                if norm(a) in EXCLUDED_NORM or (a == "839" and p["date"].astimezone(MSK).date() < date(2026, 12, 1)):
                     continue
                 s = stats.setdefault(a, [0, 0])
                 s[0] += 1

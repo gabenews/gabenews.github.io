@@ -75,7 +75,7 @@ def shifts_of(posts):
     """Смены как в отчётах бота (stats.shift_list): по расписанию из таблицы. posts — все посты канала."""
     items = [(datetime.fromisoformat(p["date"]), p["authors"]) for p in posts]
     return [{"e": x["e"], "start": x["start"].isoformat(timespec="minutes"), "n": x["n"]}
-            for x in s.shift_list(items) if x["e"] in SITE_EDITORS]
+            for x in s.shift_list(items) if x["e"] in SITE_EDITORS and (x["e"] != "839" or x["start"].date().isoformat() >= "2026-12-01")]
 
 
 def weekly_reports():
@@ -92,7 +92,7 @@ def weekly_reports():
             posts = data["posts"]
             w["official"] = {
                 "editors": {t["editor"]: {"coef": t["coef"], "posts": t["posts"], "reposts": t["reposts"]}
-                            for t in data["table"] if t["editor"] in SITE_EDITORS and t["posts"]},
+                            for t in data["table"] if t["editor"] in SITE_EDITORS and t["posts"] and (t["editor"] != "839" or last.isoformat() >= "2026-12-01")},
                 "week_coef": data.get("week_coef") or (
                     round(sum(p["reposts"] for p in posts) / len(posts), 2) if posts else 0),
                 "total": {"posts": len(posts), "fw": sum(p["reposts"] for p in posts)},
@@ -105,6 +105,10 @@ def weekly_reports():
 def payload():
     raw = json.loads((SITE / "posts.json").read_text(encoding="utf-8"))
     all_posts = raw["posts"]
+    for post in all_posts:
+        if post["date"][:10] < "2026-12-01":
+            post["editors"] = [e for e in post["editors"] if e != "839"]
+            post["authors"] = [e for e in post["authors"] if e != "839"]
     editor_posts = [p for p in all_posts if any(e in SITE_EDITORS for e in p["editors"])]
     for p in editor_posts:
         p["editors"] = [e for e in p["editors"] if e in SITE_EDITORS]
@@ -112,6 +116,7 @@ def payload():
     for p in editor_posts:
         text = p["text"]
         posts.append({
+            "reportDay": s.accounting_time(datetime.fromisoformat(p["date"]), p["editors"]).date().isoformat(),
             "id": p["id"], "d": p["date"][:16], "e": p["editors"], "k": p["kind"],
             "fw": p["fw"], "v": p["views"],
             "r": sum(p["reactions"].values()), "rx": p["reactions"],
@@ -122,7 +127,7 @@ def payload():
         "exported": raw["exported"],
         "channel": s.CHANNEL,
         "firstDay": s.FIRST_WEEK.isoformat(),
-        "editors": [{"key": e, "slug": SLUGS[e], "name": DISPLAY_NAMES.get(e, e), "signature": e,
+        "editors": [{"key": e, "slug": SLUGS[e], "name": DISPLAY_NAMES.get(e, e), "signature": e, "since": "2026-12-01" if e == "839" else None,
                      "role": ROLES[e], "avatar": avatar(e)} for e in SITE_EDITORS],
         "posts": posts,
         "shifts": shifts_of(all_posts),

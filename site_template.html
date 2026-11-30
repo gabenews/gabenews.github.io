@@ -436,13 +436,14 @@ function prepare() {
   // Завершённая неделя без отчёта (например, компьютер был выключен в понедельник) считается по текущим данным.
   DONE = DB.weeks.filter(w => w.official || dayNum(w.end) < dayNum(TODAY));
   LASTDAY = DONE.length ? dayNum(DONE[DONE.length - 1].end) : dayNum(TODAY);
-  DB.counted = DB.posts.filter(p => p.k === "post" && dayNum(p.d) <= LASTDAY);
+  DB.counted = DB.posts.filter(p => p.k === "post" && dayNum(p.reportDay || p.d) <= LASTDAY);
   DB.liveWeek = DB.weeks.find(w => dayNum(w.start) <= dayNum(TODAY) && dayNum(TODAY) <= dayNum(w.end) && !w.official) || null;
-  DB.live = DB.liveWeek ? DB.posts.filter(p => p.k === "post" && dayNum(p.d) >= dayNum(DB.liveWeek.start)) : [];
+  DB.live = DB.liveWeek ? DB.posts.filter(p => p.k === "post" && dayNum(p.reportDay || p.d) >= dayNum(DB.liveWeek.start)) : [];
   DB.liveShifts = DB.liveWeek ? DB.shifts.filter(x => dayNum(x.start) >= dayNum(DB.liveWeek.start)) : [];
   DB.shifts = DB.shifts.filter(x => dayNum(x.start) <= LASTDAY);
 }
 function seriesColors() { DB.editors.forEach((e, i) => COLORS[e.key] = css(`--s${i + 1}`)); }
+function editorsAt(end) { return DB.editors.filter(e => !e.since || dayNum(e.since) <= end); }
 function weekRange(w) { return { from: dayNum(w.start), to: dayNum(w.end), week: w }; }
 function range(period) {
   if (period === "all") return { from: dayNum(DB.firstDay), to: LASTDAY, prev: null, label: "всё время" };
@@ -454,7 +455,7 @@ function range(period) {
 }
 const inRange = (s, r) => { const n = dayNum(s); return n >= r.from && n <= r.to; };
 function agg(r) {
-  const posts = DB.counted.filter(p => inRange(p.d, r));
+  const posts = DB.counted.filter(p => inRange(p.reportDay || p.d, r));
   const shifts = DB.shifts.filter(x => inRange(x.start, r));
   const by = {};
   DB.editors.forEach(e => by[e.key] = { posts: 0, fw: 0, v: 0, r: 0, video: 0, night: 0, shifts: 0, items: [] });
@@ -485,7 +486,7 @@ function weeklyLive() {
   const map = {};
   DB.weeks.forEach(w => map[w.start] = { posts: {}, fw: {}, shifts: {}, all: 0, allFw: 0 });
   DB.counted.forEach(p => {
-    const w = map[weekKey(p.d)]; if (!w) return;
+    const w = map[weekKey(p.reportDay || p.d)]; if (!w) return;
     w.all++; w.allFw += p.fw;
     p.e.forEach(k => { w.posts[k] = (w.posts[k] || 0) + 1; w.fw[k] = (w.fw[k] || 0) + p.fw; });
   });
@@ -503,7 +504,7 @@ function channelCoef(w, live) {
 }
 function daily(r, fn) {
   const out = []; for (let n = r.from; n <= r.to; n++) out.push(0);
-  DB.counted.forEach(p => { const n = dayNum(p.d); if (n >= r.from && n <= r.to) out[n - r.from] += fn(p); });
+  DB.counted.forEach(p => { const n = dayNum(p.reportDay || p.d); if (n >= r.from && n <= r.to) out[n - r.from] += fn(p); });
   return out;
 }
 
@@ -675,7 +676,7 @@ function pageStats() {
           <div class="chips" role="group" aria-label="Что показать">
             ${[["kf", "КФ"], ["posts", "Посты"], ["fw", "Репосты"], ["shifts", "Смены"]].map(([k, t]) => `<button class="chip" data-wm="${k}" aria-pressed="${WEEK_METRIC === k}">${t}</button>`).join("")}
           </div>
-          <div class="legend">${DB.editors.map(e => `<span><i style="background:${COLORS[e.key]}"></i>${esc(e.name)}</span>`).join("")}
+          <div class="legend">${editorsAt(r.to).map(e => `<span><i style="background:${COLORS[e.key]}"></i>${esc(e.name)}</span>`).join("")}
             ${WEEK_METRIC === "kf" ? `<span><i class="dash"></i>весь канал</span>` : ""}</div>
         </div>
         <div class="chart-box"><canvas id="ch-weeks" aria-label="График по неделям"></canvas></div>
@@ -729,9 +730,10 @@ function drawStats() {
   const live = weeklyLive();
   const weeks = doneWeeks(live);
   const labels = weeks.map(w => `${dm(w.start)}–${dm(w.end)}`);
-  const sets = DB.editors.map(e => ({
+  const sets = editorsAt(r.to).map(e => ({
     label: e.name, color: COLORS[e.key], endLabel: e.name,
     data: weeks.map(w => {
+      if (e.since && w.end < e.since) return null;
       const l = live[w.start];
       if (WEEK_METRIC === "kf") return weekCoef(w, l, e.key);
       if (WEEK_METRIC === "posts") return l.posts[e.key] || 0;
@@ -747,7 +749,7 @@ function drawStats() {
   /* рейтинг */
   const last14 = { from: r.to - 13, to: r.to };
   let sortKey = "kf";
-  const rows = DB.editors.map(e => { const b = a.by[e.key]; return { e, b,
+  const rows = editorsAt(r.to).map(e => { const b = a.by[e.key]; return { e, b,
     kf: edKf(b), posts: b.posts, fw: b.fw, v: b.posts ? b.v / b.posts : 0, rp: b.posts ? b.r / b.posts : 0,
     shifts: b.shifts, ps: b.shifts ? b.posts / b.shifts : 0, form: daily(last14, x => x.e.includes(e.key) ? x.fw : 0) }; });
   const cols = [["kf", "КФ"], ["posts", "Постов"], ["fw", "Репостов"], ["v", "Просмотры"], ["rp", "Реакц./пост"], ["shifts", "Смен"]];
@@ -786,7 +788,7 @@ function drawStats() {
   $("#flop-posts").innerHTML = byFlop.length ? byFlop.slice(0, 6).map((p, i) => postRow(p, i + 1)).join("") : `<p class="note">За период постов нет.</p>`;
   const flop20 = byFlop.slice(0, 20), fc = {};
   flop20.forEach(p => p.e.forEach(k => fc[k] = (fc[k] || 0) + 1));
-  const fRows = DB.editors.map(e => ({ e, n: fc[e.key] || 0, of: a.by[e.key].posts })).filter(x => x.of).sort((x, y) => y.n - x.n);
+  const fRows = editorsAt(r.to).map(e => ({ e, n: fc[e.key] || 0, of: a.by[e.key].posts })).filter(x => x.of).sort((x, y) => y.n - x.n);
   const fmax = Math.max(1, ...fRows.map(x => x.n));
   $("#flop-eds").innerHTML = `<div class="eyebrow" style="margin-bottom:12px">Постов в 20 худших</div><div class="reacts">
     ${fRows.map(x => `<div class="flop-ed">${ava(x.e, "sm")}<span><b style="font-size:13px">${esc(x.e.name)}</b><span class="bar" style="display:block;margin-top:4px"><i style="width:${pct(x.n, fmax)}%"></i></span></span>
@@ -797,7 +799,7 @@ function drawStats() {
   const P = a.posts;
   const best = (f) => P.reduce((m, p) => !m || f(p) > f(m) ? p : m, null);
   const topFw = best(p => p.fw), topV = best(p => p.v), longest = best(p => p.len);
-  const dayCount = {}; P.forEach(p => { const d = p.d.slice(0, 10); dayCount[d] = (dayCount[d] || 0) + 1; });
+  const dayCount = {}; P.forEach(p => { const d = p.reportDay || p.d.slice(0, 10); dayCount[d] = (dayCount[d] || 0) + 1; });
   const [busyDay, busyN] = Object.entries(dayCount).sort((x, y) => y[1] - x[1])[0] || ["", 0];
   const busyWho = busyDay ? Object.entries(P.filter(p => p.d.startsWith(busyDay)).reduce((m, p) => (p.e.forEach(k => m[k] = (m[k] || 0) + 1), m), {})).sort((x, y) => y[1] - x[1])[0] : null;
   const recordCard = (eyebrow, v, html) => `<div class="record"><span class="eyebrow">${eyebrow}</span><span class="v">${v}</span><p>${html}</p></div>`;
@@ -807,7 +809,7 @@ function drawStats() {
     recordCard("Самый плотный день", `${busyN} ${plural(busyN, "пост", "поста", "постов")}`, `${dmy(busyDay)} · больше всех ${busyWho ? esc(ED[busyWho[0]].name) : "—"}`),
     recordCard("Самый длинный пост", `${fmt(longest.len)} знаков`, `${names(longest.e)} · <a href="${link(longest.id)}" target="_blank" rel="noopener">${esc(longest.t.slice(0, 70))}</a>`),
   ].join("") : `<p class="note">За период постов нет.</p>`;
-  const eds = DB.editors.map(e => ({ e, b: a.by[e.key] })).filter(x => x.b.posts >= 5);
+  const eds = editorsAt(r.to).map(e => ({ e, b: a.by[e.key] })).filter(x => x.b.posts >= 5);
   const pick = f => eds.reduce((m, x) => !m || f(x) > f(m) ? x : m, null);
   const badge = (icon, title, x, text) => x ? `<span class="badge">${icon} <b>${title}</b> ${ava(x.e, "sm")} <span>${esc(x.e.name)} — ${text(x)}</span></span>` : "";
   $("#badges").innerHTML = [
@@ -829,9 +831,9 @@ function drawStats() {
       <small>КФ темы ${kf(x.fw, x.n)} · чаще всех пишет ${esc(ED[w[0]].name)}</small></div>`; }).join("") : `<p class="note">Нет данных.</p>`;
 
   /* дуэль */
-  const opts = DB.editors.map(e => `<option value="${e.key}">${esc(e.name)}</option>`).join("");
+  const opts = editorsAt(r.to).map(e => `<option value="${e.key}">${esc(e.name)}</option>`).join("");
   $("#duel-a").innerHTML = opts; $("#duel-b").innerHTML = opts;
-  $("#duel-a").value = DB.editors[0].key; $("#duel-b").value = DB.editors[1].key;
+  $("#duel-a").value = editorsAt(r.to)[0].key; $("#duel-b").value = editorsAt(r.to)[1].key;
   function drawDuel() {
     const ka = $("#duel-a").value, kb = $("#duel-b").value, A = a.by[ka], B = a.by[kb];
     const metrics = [
@@ -857,7 +859,7 @@ function pageWeek() {
   const posts = DB.live, fw = posts.reduce((a, p) => a + p.fw, 0), v = posts.reduce((a, p) => a + p.v, 0);
   // та же точка прошлой недели: посты с понедельника по тот же день недели включительно
   const prevWeek = DONE[DONE.length - 1];
-  const prevSame = prevWeek ? DB.counted.filter(p => { const n = dayNum(p.d) - dayNum(prevWeek.start); return n >= 0 && n <= dayIdx; }) : [];
+  const prevSame = prevWeek ? DB.counted.filter(p => { const n = dayNum(p.reportDay || p.d) - dayNum(prevWeek.start); return n >= 0 && n <= dayIdx; }) : [];
   const pfw = prevSame.reduce((a, p) => a + p.fw, 0);
   const tiles = [
     ["Постов", fmt(posts.length), delta(posts.length, prevWeek ? prevSame.length : null)],
@@ -885,7 +887,7 @@ function pageWeek() {
     <section class="section">
       <div class="section-head"><h2>По дням</h2><p>Сколько постов вышло у каждого редактора в каждый день недели. Сегодня подсвечено.</p></div>
       <div class="card" style="display:grid;gap:12px">
-        <div class="legend">${DB.editors.map(e => `<span><i style="background:${COLORS[e.key]}"></i>${esc(e.name)}</span>`).join("")}</div>
+        <div class="legend">${editorsAt(today).map(e => `<span><i style="background:${COLORS[e.key]}"></i>${esc(e.name)}</span>`).join("")}</div>
         <div class="chart-box small"><canvas id="ch-live"></canvas></div>
         <div class="scroll" id="live-days"></div>
       </div>
@@ -903,11 +905,11 @@ function drawWeek() {
   const w = DB.liveWeek; if (!w) return;
   const from = dayNum(w.start), today = Math.min(dayNum(TODAY), from + 6);
   const posts = DB.live;
-  const by = {}; DB.editors.forEach(e => by[e.key] = { posts: 0, fw: 0, v: 0, days: Array(7).fill(0), fwDays: Array(7).fill(0), shifts: 0 });
-  posts.forEach(p => p.e.forEach(k => { const b = by[k]; if (!b) return; const i = dayNum(p.d) - from;
+  const by = {}; editorsAt(today).forEach(e => by[e.key] = { posts: 0, fw: 0, v: 0, days: Array(7).fill(0), fwDays: Array(7).fill(0), shifts: 0 });
+  posts.forEach(p => p.e.forEach(k => { const b = by[k]; if (!b) return; const i = dayNum(p.reportDay || p.d) - from;
     b.posts++; b.fw += p.fw; b.v += p.v; b.days[i]++; b.fwDays[i] += p.fw; }));
   DB.liveShifts.forEach(x => by[x.e] && by[x.e].shifts++);
-  const rows = DB.editors.map(e => ({ e, b: by[e.key], kf: kf(by[e.key].fw, by[e.key].posts) })).sort((x, y) => y.kf - x.kf || y.b.posts - x.b.posts);
+  const rows = editorsAt(today).map(e => ({ e, b: by[e.key], kf: kf(by[e.key].fw, by[e.key].posts) })).sort((x, y) => y.kf - x.kf || y.b.posts - x.b.posts);
   $("#live-rating").innerHTML = `<table><thead><tr><th></th><th>Редактор</th><th>КФ сейчас</th><th>Постов</th><th>Репостов</th><th>Смен</th><th>Лучший пост</th></tr></thead><tbody>
     ${rows.map((x, i) => { const best = posts.filter(p => p.e.includes(x.e.key)).sort((a, b) => b.fw - a.fw)[0];
       return `<tr data-go="${x.e.slug}"><td><span class="rank ${i === 0 && x.b.posts ? "r1" : ""}">${i + 1}</span></td>
@@ -918,16 +920,16 @@ function drawWeek() {
   $("#live-rating").querySelectorAll("[data-go]").forEach(tr => tr.addEventListener("click", ev => { if (!ev.target.closest("a")) location.hash = tr.dataset.go; }));
 
   const labels = Array.from({ length: 7 }, (_, i) => `${DOW[i]} ${dm(numDay(from + i))}`);
-  barChart($("#ch-live"), labels, DB.editors.map(e => ({ label: e.name, color: COLORS[e.key],
-    data: Array.from({ length: 7 }, (_, i) => from + i > today ? null : posts.filter(p => dayNum(p.d) === from + i && p.e[0] === e.key).length) })), { stacked: true });
+  barChart($("#ch-live"), labels, editorsAt(today).map(e => ({ label: e.name, color: COLORS[e.key],
+    data: Array.from({ length: 7 }, (_, i) => from + i > today ? null : posts.filter(p => dayNum(p.reportDay || p.d) === from + i && p.e[0] === e.key).length) })), { stacked: true });
 
   const cls = i => from + i === today ? "today" : from + i > today ? "future" : "";
   // в ячейке: постов, под ними — репосты этих постов
   const cell = (n, fw, strong) => n ? `${strong ? `<b>${n}</b>` : n}<small>${fmt(fw)} 🔁</small>` : "·";
-  const chan = Array.from({ length: 7 }, (_, i) => { const ps = posts.filter(p => dayNum(p.d) === from + i);
+  const chan = Array.from({ length: 7 }, (_, i) => { const ps = posts.filter(p => dayNum(p.reportDay || p.d) === from + i);
     return { n: ps.length, fw: ps.reduce((a, p) => a + p.fw, 0) }; });
   $("#live-days").innerHTML = `<table class="daytable"><thead><tr><th>Редактор</th>${labels.map((l, i) => `<th class="${cls(i)}">${l}</th>`).join("")}<th>Всего</th></tr></thead><tbody>
-    ${DB.editors.map(e => `<tr><td><div class="who">${ava(e, "sm")}<b>${esc(e.name)}</b></div></td>${by[e.key].days.map((n, i) => `<td class="${cls(i)}">${from + i > today ? "" : cell(n, by[e.key].fwDays[i])}</td>`).join("")}<td>${cell(by[e.key].posts, by[e.key].fw, true) === "·" ? "<b>0</b>" : cell(by[e.key].posts, by[e.key].fw, true)}</td></tr>`).join("")}
+    ${editorsAt(today).map(e => `<tr><td><div class="who">${ava(e, "sm")}<b>${esc(e.name)}</b></div></td>${by[e.key].days.map((n, i) => `<td class="${cls(i)}">${from + i > today ? "" : cell(n, by[e.key].fwDays[i])}</td>`).join("")}<td>${cell(by[e.key].posts, by[e.key].fw, true) === "·" ? "<b>0</b>" : cell(by[e.key].posts, by[e.key].fw, true)}</td></tr>`).join("")}
     <tr><td><b>Весь канал</b></td>${chan.map((c, i) => `<td class="${cls(i)}">${from + i > today ? "" : c.n ? cell(c.n, c.fw, true) : "<b>0</b>"}</td>`).join("")}<td>${cell(posts.length, posts.reduce((a, p) => a + p.fw, 0), true)}</td></tr>
     </tbody></table>
     <p class="note" style="margin:8px 0 0">В каждой ячейке: сверху — постов за день, снизу — сколько репостов они набрали на сейчас.</p>`;
@@ -1059,13 +1061,13 @@ function upcomingHTML(e) {
 
 function pageEditor(e) {
   const all = agg(range("all")), b = all.by[e.key];
-  const ranking = DB.editors.map(x => ({ k: x.key, v: kf(all.by[x.key].fw, all.by[x.key].posts) })).sort((x, y) => y.v - x.v);
+  const ranking = editorsAt(LASTDAY).map(x => ({ k: x.key, v: kf(all.by[x.key].fw, all.by[x.key].posts) })).sort((x, y) => y.v - x.v);
   const place = ranking.findIndex(x => x.k === e.key) + 1;
   const live = weeklyLive();
   const bestWeek = DB.weeks.filter(w => w.official && w.official.editors[e.key])
     .reduce((m, w) => !m || w.official.editors[e.key].coef > m.official.editors[e.key].coef ? w : m, null);
   const tiles = [
-    ["КФ за всё время", kf(b.fw, b.posts), `${place}-е место из ${DB.editors.length}`],
+    ["КФ за всё время", kf(b.fw, b.posts), place ? `${place}-е место из ${ranking.length}` : "нет закрытых недель"],
     ["Постов", fmt(b.posts), `${b.shifts ? (b.posts / b.shifts).toFixed(1).replace(".", ",") : "—"} за смену`],
     ["Репостов", short(b.fw), `${short(b.v)} просмотров`],
     ["Смен", b.shifts, `по ${DB.rules.shiftMin}+ поста подряд`],
@@ -1113,7 +1115,7 @@ function pageEditor(e) {
 }
 
 function drawEditor(e) {
-  const live = weeklyLive(), weeks = doneWeeks(live);
+  const live = weeklyLive(), weeks = doneWeeks(live).filter(w => !e.since || w.end >= e.since);
   const labels = weeks.map(w => `${dm(w.start)}–${dm(w.end)}`);
   lineChart($("#ch-ed-kf"), labels, [
     { label: e.name, color: COLORS[e.key], endLabel: e.name, data: weeks.map(w => weekCoef(w, live[w.start], e.key)) },
