@@ -15,6 +15,9 @@ import sys
 import tarfile
 from pathlib import Path
 
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 HERE = Path(__file__).resolve().parent
@@ -33,6 +36,12 @@ def key():
     return secret.encode("utf-8")
 
 
+def correction_key():
+    """Отдельный ключ импорта поправок к архиву недельных отчётов."""
+    seed = HKDF(hashes.SHA256(), 32, None, b"gabe-news/report-corrections/v1").derive(key())
+    return X25519PrivateKey.from_private_bytes(seed)
+
+
 def pack():
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
@@ -46,6 +55,8 @@ def pack():
 
 
 def unpack():
+    public = correction_key().public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    print("Report import public key:", public.hex())
     raw = BUNDLE.read_bytes()
     assert raw[:4] == b"GSD1", "неизвестный формат"
     salt, iv, ct = raw[4:20], raw[20:32], raw[32:]
