@@ -50,13 +50,22 @@ def apply_week_correction():
     row = next((item for item in data["table"] if item["editor"] == "unreliable"), None)
     if row is None:
         return
-    envelope = base64.b64decode("uLwowsmKjdvNvW8779x4+ObdTeQN7yPSa08THx92ZH2H231IzdyVd6XS86COhqVUrBdPmFOWDHp4F4Db2DfVgfVIut56339gKhr+U/fXszVtAml7TXmPYsUvqfozFU/U")
-    shared = correction_key().exchange(X25519PublicKey.from_public_bytes(envelope[:32]))
-    k = HKDF(hashes.SHA256(), 32, None, b"gabe-news/report-import/aes/v1").derive(shared)
-    delta = json.loads(AESGCM(k).decrypt(envelope[32:44], envelope[44:], b"2026-11-23/unreliable"))
-    if [row["posts"], row["reposts"]] != delta["old"]:
-        return
-    row["posts"], row["reposts"] = delta["new"]
+    def unseal(encoded, context):
+        envelope = base64.b64decode(encoded)
+        shared = correction_key().exchange(X25519PublicKey.from_public_bytes(envelope[:32]))
+        key = HKDF(hashes.SHA256(), 32, None, b"gabe-news/report-import/aes/v1").derive(shared)
+        return json.loads(AESGCM(key).decrypt(envelope[32:44], envelope[44:], context))
+
+    delta = unseal("uLwowsmKjdvNvW8779x4+ObdTeQN7yPSa08THx92ZH2H231IzdyVd6XS86COhqVUrBdPmFOWDHp4F4Db2DfVgfVIut56339gKhr+U/fXszVtAml7TXmPYsUvqfozFU/U", b"2026-11-23/unreliable")
+    night = unseal("Nn8xmPw6Y0TtWseRA4tAz6oPqwoXrmLmQnSwHhbVnAdFRtE0pWUf7raWNdf6J7VCoSHw1Rj63Of6y+ipBMt9eFvuEipby874SD5MEZsnmO6ufnkmE72dbCfheazFkRyw81R4f1xiYHsRQDxxYnZiDColOdhjUd14K2PCb8hXaBgo20l0johTV15tBQ58Y5c5jHLsm5fOUsPI2bBJ2t2MgiphsvZMATUm0MwbRuvqWhMPY0MO7ShXkT0UQJIR4EPEtybiX+Dhgw/89VPlt+p+dV47KkEdROeIt7bu+yadVXpSGdudsSgJjtPsSMASm5Ew/yP4+p2G5I2juMCpHrum+sNV8x8ER/WWit05dQrvJisG14MM3gMCGEyymxnb13ladxJ5Op0j3a0=", b"2026-11-29/night")
+    base_posts, base_fw = delta["new"]
+    corrected = [base_posts + len(night), base_fw + sum(p["forwards"] for p in night)]
+    if [row["posts"], row["reposts"]] not in (delta["old"], delta["new"], corrected):
+        raise ValueError("Исходный отчёт изменился: требуется сверка ночной смены")
+    row["posts"], row["reposts"] = corrected
+    recorded = {p["link"].rstrip("/").rsplit("/", 1)[-1] for p in data["posts"]}
+    extra = [p for p in night if str(p["id"]) not in recorded]
+    data["additional_posts"] = {"posts": len(extra), "fw": sum(p["forwards"] for p in extra)}
     row["coef"] = round(row["reposts"] / row["posts"], 2)
     report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     print("Подтверждённая поправка к недельному отчёту применена.")

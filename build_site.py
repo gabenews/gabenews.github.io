@@ -97,6 +97,11 @@ def weekly_reports():
                     round(sum(p["reposts"] for p in posts) / len(posts), 2) if posts else 0),
                 "total": {"posts": len(posts), "fw": sum(p["reposts"] for p in posts)},
             }
+            if data.get("additional_posts"):
+                total = w["official"]["total"]
+                for field in ("posts", "fw"):
+                    total[field] += data["additional_posts"][field]
+                w["official"]["week_coef"] = round(total["fw"] / total["posts"], 2)
         weeks.append(w)
         d += timedelta(days=7)
     return weeks
