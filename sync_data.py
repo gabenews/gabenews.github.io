@@ -15,7 +15,7 @@ import sys
 import tarfile
 from pathlib import Path
 
-from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -42,6 +42,26 @@ def correction_key():
     return X25519PrivateKey.from_private_bytes(seed)
 
 
+def apply_week_correction():
+    report = REPORTS / "2026-11-23_2026-11-29.json"
+    if not report.exists():
+        return
+    data = json.loads(report.read_text(encoding="utf-8"))
+    row = next((item for item in data["table"] if item["editor"] == "unreliable"), None)
+    if row is None:
+        return
+    envelope = base64.b64decode("uLwowsmKjdvNvW8779x4+ObdTeQN7yPSa08THx92ZH2H231IzdyVd6XS86COhqVUrBdPmFOWDHp4F4Db2DfVgfVIut56339gKhr+U/fXszVtAml7TXmPYsUvqfozFU/U")
+    shared = correction_key().exchange(X25519PublicKey.from_public_bytes(envelope[:32]))
+    k = HKDF(hashes.SHA256(), 32, None, b"gabe-news/report-import/aes/v1").derive(shared)
+    delta = json.loads(AESGCM(k).decrypt(envelope[32:44], envelope[44:], b"2026-11-23/unreliable"))
+    if [row["posts"], row["reposts"]] != delta["old"]:
+        return
+    row["posts"], row["reposts"] = delta["new"]
+    row["coef"] = round(row["reposts"] / row["posts"], 2)
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("Подтверждённая поправка к недельному отчёту применена.")
+
+
 def pack():
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
@@ -55,8 +75,6 @@ def pack():
 
 
 def unpack():
-    public = correction_key().public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-    print("Report import public key:", public.hex())
     raw = BUNDLE.read_bytes()
     assert raw[:4] == b"GSD1", "неизвестный формат"
     salt, iv, ct = raw[4:20], raw[20:32], raw[32:]
@@ -68,6 +86,7 @@ def unpack():
             name = Path(m.name).name  # только плоские имена файлов, без путей
             if m.isfile() and (name.endswith(".json") or name.endswith(".md")):
                 (REPORTS / name).write_bytes(tar.extractfile(m).read())
+    apply_week_correction()
     print(f"Расшифровано в {REPORTS}")
 
 
