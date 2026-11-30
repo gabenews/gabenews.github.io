@@ -23,6 +23,8 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
 
@@ -60,11 +62,14 @@ jobs:
       # Выкладывается только зашифрованная страница — ни посты, ни отчёты в открытом виде сюда не попадают
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.PAGES_ARTIFACT }}
           path: public
 
       # GitHub иногда отказывает в выкладке (идёт предыдущая или сбой у них) — пробуем ещё раз через минуту
       - id: deploy
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
         continue-on-error: true
 
       - name: Подождать перед повторной выкладкой
@@ -74,3 +79,5 @@ jobs:
       - id: deploy_retry
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
