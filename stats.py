@@ -42,6 +42,7 @@ from telethon.tl.types import MessageEntityCustomEmoji
 CHANNEL = "gabenews"
 FIRST_WEEK = date(2026, 9, 28)  # понедельник, с которого начинаем считать
 EDITORS = [
+    "839",
     "unreliable",
     "nire'loo",
     "n1xkoo",

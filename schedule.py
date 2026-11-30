@@ -23,7 +23,7 @@ WEEKDAYS = ["понедельник", "вторник", "среда", "четв�
 SHIFTS = [{"key": "day", "name": "День", "time": "09:00–17:00"},
           {"key": "evening", "name": "Вечер", "time": "17:00–00:00"}]
 # Ник в таблице -> подпись редактора в канале
-ALIASES = {"nirel": "nire'loo", "nirelo": "nire'loo", "nireloo": "nire'loo", "nire'loo": "nire'loo",
+ALIASES = {"миша": "839", "839": "839", "nirel": "nire'loo", "nirelo": "nire'loo", "nireloo": "nire'loo", "nire'loo": "nire'loo",
            "kalash": "unreliable", "unreliable": "unreliable",
            "кирилл": "Who is it?", "who is it?": "Who is it?",
            "n1xkoo": "n1xkoo"}

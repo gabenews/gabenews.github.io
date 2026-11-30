@@ -26,8 +26,8 @@ PASSWORD_FILE = HERE / "site_password.txt"
 PBKDF2_ROUNDS = 250_000
 
 # Порядок = цвет на графиках (проверенная палитра): синий, оранжевый, бирюзовый, янтарный
-SITE_EDITORS = ["nire'loo", "Who is it?", "n1xkoo", "unreliable"]
-SLUGS = {"nire'loo": "nireloo", "Who is it?": "kirill", "n1xkoo": "n1xkoo", "unreliable": "kalash"}
+SITE_EDITORS = ["nire'loo", "Who is it?", "n1xkoo", "unreliable", "839"]
+SLUGS = {"nire'loo": "nireloo", "Who is it?": "kirill", "n1xkoo": "n1xkoo", "unreliable": "kalash", "839": "839"}
 ROLES = {e: "Редактор" for e in SITE_EDITORS}
 
 # «О ком писали»: название -> регулярное выражение (без учёта регистра)
@@ -149,6 +149,9 @@ def site_users():
     else:
         pw = os.environ.get("SITE_PASSWORD") or PASSWORD_FILE.read_text(encoding="utf-8").strip()
         users = {"Владелец": {"password": pw, "owner": True}}
+    editor_password = os.environ.get("SITE_PASSWORD_839")
+    if editor_password:
+        users["839"] = {"password": editor_password, "owner": False}
     pws = [u["password"] for u in users.values()]
     assert len(pws) == len(set(pws)), "пароли пользователей должны быть разными"
     return users

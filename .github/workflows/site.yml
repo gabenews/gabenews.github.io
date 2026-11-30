@@ -46,6 +46,7 @@ jobs:
           TG_SESSION: ${{ secrets.TG_SESSION }}
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
           SCHEDULE_SHEET_ID: ${{ secrets.SCHEDULE_SHEET_ID }}
+          SITE_PASSWORD_839: ${{ secrets.SITE_PASSWORD_839 }}
           SITE_USERS: ${{ secrets.SITE_USERS }}
           TG_NOTIFY_TOKEN: ${{ secrets.TG_NOTIFY_TOKEN }}
           TG_NOTIFY_CHAT: ${{ secrets.TG_NOTIFY_CHAT }}
