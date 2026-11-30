@@ -110,6 +110,7 @@ def norm(s):
 
 # Другие подписи того же человека -> основная подпись (редактор сменил подпись в канале)
 SIGNATURE_ALIASES = {
+    "kalash": "unreliable",
     "Кирилл": "Who is it?",   # с 18.11.2026 22:59 подписывается «Кирилл»
 }
 CANON = {norm(e): e for e in EDITORS + EXCLUDED}
@@ -120,7 +121,7 @@ EXCLUDED_NORM = {norm(e) for e in EXCLUDED}
 def split_authors(author):
     """«n1xkoo + nireloo» -> ["n1xkoo", "nire'loo"]: совместный пост засчитывается каждому."""
     parts = [a.strip() for a in author.split("+") if a.strip()] or [author]
-    return [CANON.get(norm(a), a) for a in parts]
+    return list(dict.fromkeys(CANON.get(norm(a), a) for a in parts))
 
 
 def skipped_text(skipped):
