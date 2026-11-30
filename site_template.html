@@ -975,12 +975,13 @@ function slotHTML(day, shift, isPast) {
   return `<div class="slot ${e ? "" : "gone"} ${hit ? "hit" : ""}" style="--sc:${e ? COLORS[e.key] : "var(--faint)"}" title="${shift.name} ${shift.time}">
     ${e ? ava(e) : `<span class="ava"></span>`}<span><b>${esc(e ? e.name : pl.label)}</b>${note}</span></div>`;
 }
+let selectedScheduleMonth = null;
 function pageSchedule() {
   const months = schedMonths();
   if (!months.length) return shell("schedule", `<h1>Расписание</h1><p class="lead">Расписание сейчас не загрузилось из Google Таблицы. Оно появится при следующем обновлении сайта.</p>`);
-  // Показываем только текущий месяц (лист «Расписание <Месяц>»); если его ещё нет — последний из таблицы
-  const cur = TODAY.slice(0, 7);
-  const m = months.find(x => x.month === cur) || months[months.length - 1];
+  const preferred = selectedScheduleMonth || TODAY.slice(0, 7);
+  const index = Math.max(0, months.findIndex(item => item.month === preferred));
+  const m = months[index];
   const [y, mo] = m.month.split("-").map(Number);
   const first = numDay(Date.UTC(y, mo - 1, 1) / 864e5), daysIn = new Date(Date.UTC(y, mo, 0)).getUTCDate();
   const shifts = DB.schedule.shifts, today = dayNum(TODAY);
@@ -1026,11 +1027,19 @@ function pageSchedule() {
       ${mine}
     </section>
     <section class="section">
-      <div class="section-head"><h2>${m.title}</h2><p>У прошедших смен отметка: ✓ — смену отработал тот, кто стоял в расписании; «помогал …» — другой редактор тоже выкладывал посты в эту смену; «фактически …» — по расписанию не вышел, смену вёл другой.</p></div>
+      <div class="section-head"><div style="display:flex;align-items:center;gap:12px">
+        <button class="chip" type="button" aria-label="Предыдущий месяц" data-month="${months[index - 1]?.month || ''}" ${index === 0 ? 'disabled' : ''}>←</button>
+        <h2 aria-live="polite">${esc(m.title)}</h2>
+        <button class="chip" type="button" aria-label="Следующий месяц" data-month="${months[index + 1]?.month || ''}" ${index === months.length - 1 ? 'disabled' : ''}>→</button>
+      </div><p>У прошедших смен отметка: ✓ — смену отработал тот, кто стоял в расписании; «помогал …» — другой редактор тоже выкладывал посты в эту смену; «фактически …» — по расписанию не вышел, смену вёл другой.</p></div>
       <div class="card"><div class="cal ${SCHED_FOCUS ? "focus" : ""}" style="${SCHED_FOCUS && ED[SCHED_FOCUS] ? `--fc:${COLORS[SCHED_FOCUS]}` : ""}">${cells}</div></div>
     </section>`);
 }
 function drawSchedule() {
+  document.querySelectorAll("[data-month]").forEach(button => button.addEventListener("click", () => {
+    selectedScheduleMonth = button.dataset.month;
+    render(true);
+  }));
   document.querySelectorAll("[data-focus]").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.focus || null;
     SCHED_FOCUS = SCHED_FOCUS === k ? null : k;
