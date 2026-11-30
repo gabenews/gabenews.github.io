@@ -386,6 +386,7 @@ async function unlock(password) {
 // Уведомление владельцу в Telegram: кто открыл сайт. Заходы самого владельца не присылаются,
 // с одного устройства — не чаще раза в 30 минут.
 function notifyVisit() {
+  if (['file:', ''].includes(location.protocol) || ['localhost','127.0.0.1','[::1]'].includes(location.hostname)) return;
   const n = DB.notify;
   if (!n || !USER || USER.o) return;
   const KEY = "gabestats-visit-ping";

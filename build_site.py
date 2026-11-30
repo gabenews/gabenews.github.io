@@ -97,6 +97,16 @@ def weekly_reports():
                     round(sum(p["reposts"] for p in posts) / len(posts), 2) if posts else 0),
                 "total": {"posts": len(posts), "fw": sum(p["reposts"] for p in posts)},
             }
+            if d == date(2026, 11, 23):
+                row = w["official"]["editors"].get("unreliable")
+                if row and hashlib.sha256(f"{row['posts']}:{row['reposts']}".encode()).hexdigest() == "7474fdd33390e0d22bd8f084603e733ce5269301ec43879b85f140177c9de939":
+                    entries = [p for p in posts if p["editor"] == "unreliable"]
+                    count = len(entries)
+                    reposts = sum(p["reposts"] for p in entries)
+                    # Сверка с подтверждённой выгрузкой до публикации.
+                    if hashlib.sha256(f"{count}:{reposts}".encode()).hexdigest() != "c79f832b79cbf81cc2440613c1c0a09ad3d55066e1f1f41969a504d930d84587":
+                        raise ValueError("Детализация отчёта отличается от проверенной выгрузки")
+                    row.update(posts=count, reposts=reposts, coef=round(reposts / count, 2))
         weeks.append(w)
         d += timedelta(days=7)
     return weeks
