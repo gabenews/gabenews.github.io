@@ -325,8 +325,113 @@ select { font: inherit; font-weight: 700; color: var(--fg); background: var(--su
   .stamp { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* Winter decorations are independent of the dashboard. */
+:root {
+  --winter-snow: #d3ebff;
+  --winter-glow: rgb(123 180 230 / .22);
+  --winter-gold: rgb(247 210 113 / .16);
+}
+:root[data-theme="light"] {
+  --winter-snow: #416989;
+  --winter-glow: rgb(111 168 216 / .23);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --winter-snow: #416989;
+    --winter-glow: rgb(111 168 216 / .23);
+  }
+}
+body {
+  background-image: radial-gradient(ellipse at 85% 0%, var(--winter-glow), transparent 60%);
+  background-repeat: no-repeat;
+}
+.top {
+  box-shadow: inset 0 2px 0 var(--winter-glow);
+}
+.hero, .lock-card {
+  background-image: radial-gradient(ellipse at 96% 0%, var(--winter-glow), transparent 48%),
+    radial-gradient(ellipse at 0% 100%, var(--winter-gold), transparent 45%);
+}
+.lock-card {
+  box-shadow: 0 0 48px var(--winter-glow);
+}
+.winter-snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--winter-snow);
+}
+#app { position: relative; }
+.winter-snow span {
+  position: absolute;
+  top: -2rem;
+  left: var(--x);
+  font: var(--size)/1 "Segoe UI Symbol", sans-serif;
+  opacity: .46;
+  animation: winter-fall var(--speed) var(--delay) linear infinite;
+}
+@keyframes winter-fall {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(var(--drift), calc(100vh + 4rem), 0) rotate(120deg); }
+}
+@media (max-width: 700px) {
+  .winter-snow span:nth-child(n+8) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-snow span { animation: none; top: var(--rest); }
+}
+
+.top::after, .hero::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  bottom: 0;
+  background:
+    radial-gradient(ellipse 29% 92% at 23% 106%, #f5fbff 80%, #bed7e8 96%, transparent 100%),
+    radial-gradient(ellipse 39% 69% at 51% 113%, #deedf7 85%, #a9cadf 97%, transparent 100%),
+    radial-gradient(ellipse 20% 39% at 82% 105%, #d2e6f4 90%, transparent 100%);
+}
+.top::after { left: max(12px, calc(50% - 540px)); width: min(45%, 420px); height: 7px; }
+.hero::before { right: -2px; width: min(38%, 220px); height: 14px; transform: scaleX(-1); }
+@media (max-width: 600px) {
+  .hero::before { height: 9px; }
+  .top::after { height: 5px; }
+}
+
+@media (max-width: 700px) {
+  .winter-snow span { font-size: 8px; opacity: .32; --drift: 0px !important; }
+  .winter-snow span:nth-child(odd) { left: 1px; }
+  .winter-snow span:nth-child(even) { left: auto; right: 1px; }
+  .winter-snow span:nth-child(n+5) { display: none; }
+  .hero::before { width: min(28%, 100px); height: 7px; }
+  .top::after { left: 16px; width: min(40%, 150px); height: 4px; }
+}
+@media (max-width: 560px) {
+  .top { position: relative; top: auto; }
+  .top .wrap { display: grid; gap: 8px; padding-block: 10px; }
+  .top .spacer { display: none; }
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; }
+  .tab { display: flex; align-items: center; justify-content: center; padding: 5px 3px; min-height: 44px; text-align: center; }
+}
 </style>
 
+<div class="winter-snow" aria-hidden="true">
+  <span style="--x:2%;--size:9px;--speed:14s;--delay:-2s;--drift:12px;--rest:8%">&#10052;</span>
+  <span style="--x:97%;--size:16px;--speed:17s;--delay:-13s;--drift:-15px;--rest:31%">&#10053;</span>
+  <span style="--x:5%;--size:11px;--speed:20s;--delay:-3s;--drift:18px;--rest:54%">&#10053;</span>
+  <span style="--x:92%;--size:18px;--speed:23s;--delay:-14s;--drift:-21px;--rest:77%">&#10052;</span>
+  <span style="--x:9%;--size:13px;--speed:26s;--delay:-4s;--drift:24px;--rest:15%">&#10053;</span>
+  <span style="--x:87%;--size:20px;--speed:16s;--delay:-15s;--drift:-27px;--rest:38%">&#10053;</span>
+  <span style="--x:15%;--size:15px;--speed:19s;--delay:-5s;--drift:30px;--rest:61%">&#10052;</span>
+  <span style="--x:79%;--size:10px;--speed:22s;--delay:-16s;--drift:-33px;--rest:84%">&#10053;</span>
+  <span style="--x:22%;--size:17px;--speed:25s;--delay:-6s;--drift:36px;--rest:22%">&#10053;</span>
+  <span style="--x:72%;--size:12px;--speed:15s;--delay:-17s;--drift:-14px;--rest:45%">&#10052;</span>
+  <span style="--x:30%;--size:19px;--speed:18s;--delay:-7s;--drift:17px;--rest:68%">&#10053;</span>
+  <span style="--x:63%;--size:14px;--speed:21s;--delay:-18s;--drift:-20px;--rest:91%">&#10053;</span>
+  <span style="--x:40%;--size:9px;--speed:24s;--delay:-8s;--drift:23px;--rest:29%">&#10052;</span>
+  <span style="--x:52%;--size:16px;--speed:14s;--delay:-19s;--drift:-26px;--rest:52%">&#10053;</span>
+</div>
 <div id="app"></div>
 <div id="tip" role="tooltip"></div>
 
