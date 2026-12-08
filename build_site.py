@@ -78,8 +78,27 @@ def shifts_of(posts):
             for x in s.shift_list(items) if x["e"] in SITE_EDITORS and (x["e"] != "839" or x["start"].date().isoformat() >= "2026-12-01")]
 
 
-def weekly_reports():
-    """Официальные КФ из недельных отчётов (пн–вс), как они ушли в Telegram."""
+def remove_kirill_digests(data, digest_ids):
+    """Исключить исправленные дайджесты, используя репосты из закрытого отчёта."""
+    removed = [p for p in data["posts"] if p["link"].rstrip("/").rsplit("/", 1)[-1] in digest_ids]
+    if not removed:
+        return
+    for row in data["table"]:
+        owned = [p for p in removed if row["editor"] in s.split_authors(p["editor"])]
+        if owned:
+            row["posts"] -= len(owned)
+            row["reposts"] -= sum(p["reposts"] for p in owned)
+            row["coef"] = round(row["reposts"] / row["posts"], 2) if row["posts"] else 0
+    data["posts"] = [p for p in data["posts"] if p not in removed]
+    posts = data["posts"]
+    data["week_coef"] = round(sum(p["reposts"] for p in posts) / len(posts), 2) if posts else 0
+    print(f"Дайджесты Кирилла исключены из закрытого отчёта: {len(removed)}")
+
+
+def weekly_reports(all_posts):
+    digest_ids = {str(p["id"]) for p in all_posts
+                  if p["kind"] == "digest" and "Who is it?" in p["authors"]
+                  and p["date"][:10] in {"2026-12-02", "2026-12-05"}}
     weeks = []
     d = s.FIRST_WEEK
     today = datetime.now(s.MSK).date()
@@ -89,6 +108,8 @@ def weekly_reports():
         w = {"start": d.isoformat(), "end": last.isoformat(), "official": None}
         if f.exists() and last < today:
             data = json.loads(f.read_text(encoding="utf-8"))
+            if d.isoformat() == "2026-11-30":
+                remove_kirill_digests(data, digest_ids)
             posts = data["posts"]
             w["official"] = {
                 "editors": {t["editor"]: {"coef": t["coef"], "posts": t["posts"], "reposts": t["reposts"]}
@@ -136,7 +157,7 @@ def payload():
                      "role": ROLES[e], "avatar": avatar(e)} for e in SITE_EDITORS],
         "posts": posts,
         "shifts": shifts_of(all_posts),
-        "weeks": weekly_reports(),
+        "weeks": weekly_reports(all_posts),
         # прошлые месяцы не нужны — только текущий (и следующий, если его уже внесли в таблицу)
         "schedule": {"shifts": schedule.SHIFTS,
                      "months": [m for m in schedule.load(datetime.now(s.MSK).date())
