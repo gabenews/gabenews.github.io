@@ -86,10 +86,6 @@ def main():
             "title": s.post_title(text, 120),
             "text": text[:600],
         })
-    for post in posts:
-        if "2026-12-10T01:00" <= post["date"][:16] < "2026-12-10T02:47":
-            print("Dec10-check", post["id"], post["date"][11:16], post["kind"], post["media"],
-                  post["fw"], bool(post["editors"]), s.is_digest(post["text"]))
     posts.sort(key=lambda p: p["id"])
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps({"exported": datetime.now(s.MSK).isoformat(timespec="minutes"),
