@@ -56,9 +56,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           python export_posts.py
-          if [ -f close_weeks.py ]; then
-            python close_weeks.py
-          fi
+          python close_weeks.py
           python build_site.py
           mkdir -p public
           cp site/index.html public/index.html
@@ -67,7 +65,11 @@ jobs:
       - name: Сохранить только новые зашифрованные отчёты
         run: |
           if [ -d data/weekly ]; then
-            git add -f -- data/weekly/*.enc
+            for file in data/weekly/*.enc; do
+              if ! git ls-files --error-unmatch -- "$file" >/dev/null 2>&1; then
+                git add -f -- "$file"
+              fi
+            done
             if ! git diff --cached --quiet; then
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
