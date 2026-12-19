@@ -602,6 +602,11 @@ function weeklyLive() {
   DB.shifts.forEach(x => { const w = map[weekKey(x.start)]; if (w) w.shifts[x.e] = (w.shifts[x.e] || 0) + 1; });
   return map;
 }
+function weekSource(report) {
+  if (report.source === "reconstructed") return "Неделя восстановлена по счётчикам Telegram на " + dmy(report.captured.slice(0, 10));
+  if (report.source === "corrected") return "Отчёт за неделю дополнен 14 публикациями по данным от 13 декабря";
+  return "Неделя пн–вс. Посты, репосты и КФ зафиксированы в недельном отчёте";
+}
 function weekCoef(w, live, key) {           // официальный КФ недели (из отчёта) или по текущим данным
   if (w.official && w.official.editors[key]) return Math.floor(w.official.editors[key].coef + 1e-9);
   if (w.official) return null;
@@ -774,12 +779,12 @@ function pageStats() {
         </div>
       </div>
       <div class="kpis">${kpiHTML}</div>
-      <span class="note">${r.week ? (r.week.official ? `Неделя пн–вс. Посты, репосты и КФ — из недельного отчёта в Telegram` : `Неделя пн–вс. Отчёт по ней ещё не пришёл — цифры по текущим данным`) + `${p ? "; проценты — сравнение с предыдущей неделей" : ""}.` : `С ${dmy(DB.firstDay)} по ${dmy(numDay(LASTDAY))}, по текущим данным.`}${(() => { const c = DB.liveWeek; return c ? ` Неделя ${dm(c.start)}–${dm(c.end)} ещё идёт и пока не учитывается.` : ""; })()}</span>
+      <span class="note">${r.week ? (r.week.official ? weekSource(r.week.official) : `Неделя пн–вс. Отчёт по ней ещё не пришёл — цифры по текущим данным`) + `${p ? "; проценты — сравнение с предыдущей неделей" : ""}.` : `С ${dmy(DB.firstDay)} по ${dmy(numDay(LASTDAY))}, по текущим данным.`}${(() => { const c = DB.liveWeek; return c ? ` Неделя ${dm(c.start)}–${dm(c.end)} ещё идёт и пока не учитывается.` : ""; })()}</span>
     </section>
 
     <section class="section">
       <div class="section-head"><h2>Редакторы по неделям</h2>
-        <p>КФ берётся из недельных отчётов — тех же, что приходят в Telegram. Посты, репосты и смены считаются по текущим данным.</p></div>
+        <p>КФ берётся из недельных отчётов. Посты, репосты и смены считаются по текущим данным.</p></div>
       <div class="card" style="display:grid;gap:12px">
         <div class="chart-toolbar">
           <div class="chips" role="group" aria-label="Что показать">

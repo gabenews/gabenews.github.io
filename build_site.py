@@ -112,6 +112,8 @@ def weekly_reports(all_posts):
                 remove_kirill_digests(data, digest_ids)
             posts = data["posts"]
             w["official"] = {
+                "source": data.get("source", "legacy"),
+                "captured": data.get("captured"),
                 "editors": {t["editor"]: {"coef": t["coef"], "posts": t["posts"], "reposts": t["reposts"]}
                             for t in data["table"] if t["editor"] in SITE_EDITORS and t["posts"] and (t["editor"] != "839" or last.isoformat() >= "2026-12-01")},
                 "week_coef": data.get("week_coef") or (
