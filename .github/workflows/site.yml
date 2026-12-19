@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -43,6 +43,7 @@ jobs:
 
       - name: Забрать посты и собрать сайт
         env:
+          DATA_KEY: ${{ secrets.DATA_KEY }}
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
@@ -54,10 +55,26 @@ jobs:
           TG_NOTIFY_CHAT: ${{ secrets.TG_NOTIFY_CHAT }}
           PYTHONIOENCODING: utf-8
         run: |
-          python build_site.py --export
+          python export_posts.py
+          if [ -f close_weeks.py ]; then
+            python close_weeks.py
+          fi
+          python build_site.py
           mkdir -p public
           cp site/index.html public/index.html
           touch public/.nojekyll
+
+      - name: Сохранить только новые зашифрованные отчёты
+        run: |
+          if [ -d data/weekly ]; then
+            git add -f -- data/weekly/*.enc
+            if ! git diff --cached --quiet; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git commit -m "Закрыть завершённые недели Gabe News"
+              git push origin HEAD:main
+            fi
+          fi
 
       # Выкладывается только зашифрованная страница — ни посты, ни отчёты в открытом виде сюда не попадают
       - uses: actions/upload-pages-artifact@v3
