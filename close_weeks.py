@@ -13,6 +13,7 @@ import sync_data
 ARCHIVE = s.HERE / "data" / "weekly"
 FIRST = date(2026, 11, 30)
 RECOVERED = date(2026, 12, 7)
+CLOUD_ONLY = date(2026, 12, 28)
 WEEK = timedelta(days=7)
 
 
@@ -92,7 +93,8 @@ def main():
         if archive.exists():
             report.write_bytes(decrypt(archive.read_bytes(), archive.name))
             print(f"Loaded frozen week {start}")
-        elif not report.exists():
+        # A legacy PC upload must never preempt a new cloud snapshot.
+        elif start >= CLOUD_ONLY or not report.exists():
             make_week(start, raw["posts"], report, raw["exported"])
             save_snapshot(archive, report.read_bytes())
         start += WEEK

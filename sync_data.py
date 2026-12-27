@@ -1,16 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Недельные отчёты (reports/*.json) хранятся на GitHub только в зашифрованном виде: data/reports.enc.
+"""Недельные отчёты (reports/*.json) хранятся зашифрованными в data/reports.enc и data/weekly/.
 
 python sync_data.py pack     — зашифровать reports/ в data/reports.enc
 python sync_data.py unpack   — расшифровать data/reports.enc в reports/ (так делает облако перед сборкой сайта)
-python sync_data.py push     — pack + отправить на GitHub (компьютер после недельного отчёта)
+python sync_data.py push     — совместимость со старым run.bat, без записи в GitHub
 Ключ: переменная DATA_KEY (в облаке — секрет) или data_key из config_local.json."""
 import base64
 import hashlib
 import io
 import json
 import os
-import subprocess
 import sys
 import tarfile
 from pathlib import Path
@@ -100,16 +99,8 @@ def unpack():
 
 
 def push():
-    pack()
-    git = ["git", "-C", str(HERE)]
-    subprocess.run(git + ["add", "data/reports.enc"], check=True)
-    if subprocess.run(git + ["diff", "--cached", "--quiet"]).returncode == 0:
-        print("Отчёты не изменились — отправлять нечего")
-        return
-    subprocess.run(git + ["commit", "-m", "Обновить недельные отчёты"], check=True)
-    subprocess.run(git + ["pull", "--rebase", "--quiet"], check=True)
-    subprocess.run(git + ["push", "--quiet"], check=True)
-    print("Отчёты отправлены на GitHub")
+    # Старые локальные задания вызывают push сразу после отправки отчёта в Telegram.
+    print("Недельные отчёты сохраняет GitHub Actions. Локальная выгрузка отключена.")
 
 
 if __name__ == "__main__":
