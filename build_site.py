@@ -95,6 +95,23 @@ def remove_kirill_digests(data, digest_ids):
     print(f"Дайджесты Кирилла исключены из закрытого отчёта: {len(removed)}")
 
 
+def merge_report_aliases(rows):
+    """Combine legacy signatures before filtering the weekly ranking."""
+    totals = {}
+    for row in rows:
+        key = s.CANON.get(s.norm(row["editor"]), row["editor"])
+        if not row["posts"]:
+            continue
+        if key not in totals:
+            totals[key] = dict(row, editor=key)
+            continue
+        total = totals[key]
+        total["posts"] += row["posts"]
+        total["reposts"] += row["reposts"]
+        total["coef"] = round(total["reposts"] / total["posts"], 2)
+    return list(totals.values())
+
+
 def weekly_reports(all_posts):
     digest_ids = {str(p["id"]) for p in all_posts
                   if p["kind"] == "digest" and "Who is it?" in p["authors"]
@@ -110,6 +127,9 @@ def weekly_reports(all_posts):
             data = json.loads(f.read_text(encoding="utf-8"))
             if d.isoformat() == "2026-11-30":
                 remove_kirill_digests(data, digest_ids)
+            # Earlier reports already include manual corrections for overlapping aliases.
+            if d >= date(2026, 12, 14):
+                data["table"] = merge_report_aliases(data["table"])
             posts = data["posts"]
             w["official"] = {
                 "source": data.get("source", "legacy"),
